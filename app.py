@@ -189,20 +189,22 @@ if uploaded:
     ).fillna({"proc_total": 0, "proc_complaint_rate": 0})
 
 
+    # 4. ROBUST ENCODING (The Fix)
     for col, encoder in encoders.items():
         if col in df.columns:
-            df[col] = df[col].astype(str)
-
-            unseen = set(df[col].unique()) - set(encoder.classes_)
-            if unseen:
-                encoder.classes_ = np.append(encoder.classes_, list(unseen))
-
+            # Handle NaN values
+            df[col] = df[col].fillna("Unknown").astype(str)
+            
+            # Handle Unseen values: if the value isn't in encoder.classes_, replace with first known class
+            valid_classes = set(encoder.classes_)
+            default_val = encoder.classes_[0]
+            df[col] = df[col].apply(lambda x: x if x in valid_classes else default_val)
+            
             df[col] = encoder.transform(df[col])
 
-    for col in df.columns:
-        if df[col].dtype == object:
-            df[col] = df[col].astype("category").cat.codes
-
+    # 5. Final Alignment & Prediction
+    df_model_input = df.reindex(columns=feature_cols, fill_value=0)
+    df_model_input = df_model_input.replace([np.inf, -np.inf], 0).fillna(0)
 
     df_model_input = df.reindex(columns=feature_cols, fill_value=0)
     df_model_input = df_model_input.replace([np.inf, -np.inf], np.nan).fillna(0)
